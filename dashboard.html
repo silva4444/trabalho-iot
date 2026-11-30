@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Dashboard DHT11</title>
+
+<style>
+  :root {
+    --fundo: #eef2f7;
+    --card: #ffffff;
+    --texto: #0f172a;
+    --suave: #64748b;
+    --borda: #e2e8f0;
+    --grade: #e2e8f0;
+    --sombra: 0 1px 2px rgba(15,23,42,.06), 0 10px 28px rgba(15,23,42,.07);
+    --temp: #ef4444;
+    --umid: #3b82f6;
+    --luz: #eab308;
+    --ok: #16a34a;
+    --aviso: #d97706;
+    --perigo: #dc2626;
+    --info: #2563eb;
+    --destaque: #0ea5e9;
+  }
+
+  [data-tema="escuro"] {
+    --fundo: #0b1220;
+    --card: #131c2e;
+    --texto: #e5edf8;
+    --suave: #8fa3bf;
+    --borda: #22304a;
+    --grade: #24334d;
+    --sombra: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  body {
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--fundo);
+    color: var(--texto);
+    min-height: 100vh;
+    transition: background .25s, color .25s;
+  }
+
+  .pagina { max-width: 1240px; margin: 0 auto; padding: 22px 20px 40px; }
+
+  /* ---------- Topo ---------- */
+  .topo {
+    display: flex; flex-wrap: wrap; justify-content: space-between;
+    align-items: center; gap: 14px; margin-bottom: 20px;
+  }
+  .marca { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+    font-size: 1.5rem; background: linear-gradient(135deg, var(--destaque), var(--info));
+    box-shadow: 0 6px 16px rgba(14,165,233,.35);
+  }
+  .marca h1 { font-size: 1.45rem; line-height: 1.15; }
+  .marca p { color: var(--suave); font-size: .85rem; }
+
+  .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .pill {
+    font-size: .8rem; font-weight: 600; padding: 7px 12px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--borda); color: var(--suave);
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--suave); }
+  .pill.ok { color: var(--ok); } .pill.ok::before { background: var(--ok); box-shadow: 0 0 0 4px rgba(22,163,74,.18); }
+  .pill.aviso { color: var(--aviso); } .pill.aviso::before { background: var(--aviso); }
+  .pill.erro { color: var(--perigo); } .pill.erro::before { background: var(--perigo); }
+  .pill.demo { color: var(--info); } .pill.demo::before { background: var(--info); }
+
+  select, .btn, .icone-btn {
+    font: inherit; font-size: .85rem; color: var(--texto); background: var(--card);
+    border: 1px solid var(--borda); border-radius: 10px; padding: 8px 12px; cursor: pointer;
+  }
+  .icone-btn { width: 38px; height: 38px; padding: 0; font-size: 1.05rem; display: grid; place-items: center; }
+  .btn:hover, .icone-btn:hover, select:hover { border-color: var(--destaque); }
+  .btn.principal { background: var(--destaque); border-color: var(--destaque); color: #fff; font-weight: 600; }
+  .girando { animation: gira .8s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+
+  /* ---------- Cartões ---------- */
+  .card {
+    background: var(--card); border: 1px solid var(--borda); border-radius: 16px;
+    padding: 18px; box-shadow: var(--sombra); transition: background .25s, border-color .25s;
+  }
+  .card h2 {
+    font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--suave);
+    font-weight: 700; margin-bottom: 10px;
+  }
+  .card-titulo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .card-titulo h2 { margin: 0; }
+
+  /* ---------- Alertas ---------- */
+  #alertas { display: grid; gap: 8px; margin-bottom: 16px; }
+  .alerta {
+    padding: 11px 14px; border-radius: 12px; font-size: .9rem; font-weight: 500;
+    border: 1px solid; display: flex; gap: 10px; align-items: flex-start;
+  }
+  .alerta.ok     { color: var(--ok);     border-color: rgba(22,163,74,.35);  background: rgba(22,163,74,.09); }
+  .alerta.info   { color: var(--info);   border-color: rgba(37,99,235,.35);  background: rgba(37,99,235,.09); }
+  .alerta.aviso  { color: var(--aviso);  border-color: rgba(217,119,6,.4);   background: rgba(217,119,6,.1); }
+  .alerta.perigo { color: var(--perigo); border-color: rgba(220,38,38,.4);   background: rgba(220,38,38,.1); }
+
+  /* ---------- KPIs ---------- */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .kpi-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .kpi-topo h2 { margin: 0; }
+  .icone { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 1.1rem; }
+  .icone.temp { background: rgba(239,68,68,.14); }
+  .icone.umid { background: rgba(59,130,246,.14); }
+  .icone.luz  { background: rgba(234,179,8,.18); }
+  .icone.led  { background: rgba(14,165,233,.14); }
+  .icone.hora { background: rgba(139,92,246,.15); }
+  .valor { font-size: 2.3rem; font-weight: 800; line-height: 1.1; }
+  .valor small { font-size: 1rem; font-weight: 600; color: var(--suave); margin-left: 4px; }
+  .delta { font-size: .8rem; font-weight: 600; margin: 6px 0 10px; min-height: 1.1em; color: var(--suave); }
+  .delta.sobe { color: var(--temp); } .delta.desce { color: var(--umid); }
+  .barra { height: 7px; border-radius: 999px; background: var(--grade); overflow: hidden; }
+  .barra i { display: block; height: 100%; border-radius: 999px; width: 0; transition: width .6s; }
+
+  .led-linha { display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; }
+  .lampada {
+    width: 44px; height: 44px; border-radius: 50%; background: var(--grade);
+    border: 3px solid var(--borda); transition: all .4s;
+  }
+  .lampada.ligado {
+    background: #facc15; border-color: #eab308;
+    box-shadow: 0 0 0 6px rgba(250,204,21,.2), 0 0 26px 8px rgba(250,204,21,.55);
+  }
+  .led-texto { font-size: 1.5rem; font-weight: 800; }
+  .hora-grande { font-size: 1.9rem; font-weight: 800; line-height: 1.15; }
+
+  /* ---------- Grades de conteúdo ---------- */
+  .grade { display: grid; gap: 14px; margin-bottom: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  canvas { width: 100%; height: 240px; display: block; }
+  canvas.menor { height: 210px; }
+
+  .legenda { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--suave); margin-top: 8px; }
+  .legenda span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+    margin-right: 6px; background: var(--cor, var(--suave));
+  }
+
+  /* ---------- Estatísticas / tabela ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  th { color: var(--suave); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
+  tbody tr:hover { background: rgba(14,165,233,.07); }
+  .rolagem { max-height: 330px; overflow: auto; }
+  .rolagem th { position: sticky; top: 0; background: var(--card); }
+  .tag { padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+  .tag.ligado { background: rgba(234,179,8,.2); color: var(--aviso); }
+  .tag.desligado { background: var(--grade); color: var(--suave); }
+
+  /* ---------- Conforto e resumo ---------- */
+  .selo { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: .85rem; }
+  .selo.ok { background: rgba(22,163,74,.14); color: var(--ok); }
+  .selo.info { background: rgba(37,99,235,.14); color: var(--info); }
+  .selo.aviso { background: rgba(217,119,6,.15); color: var(--aviso); }
+  .selo.perigo { background: rgba(220,38,38,.14); color: var(--perigo); }
+  .conforto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 12px 0; }
+  .conforto-grid b { display: block; font-size: 1.5rem; }
+  .conforto-grid span { font-size: .78rem; color: var(--suave); }
+  .dica { font-size: .88rem; color: var(--suave); line-height: 1.45; }
+  .resumo { list-style: none; display: grid; gap: 10px; font-size: .92rem; line-height: 1.4; }
+  .resumo li { padding-left: 22px; position: relative; }
+  .resumo li::before { content: "•"; position: absolute; left: 6px; color: var(--destaque); font-weight: 900; }
+
+  /* ---------- Vazio ---------- */
+  .vazio { text-align: center; padding: 50px 20px; }
+  .vazio h2 { font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--texto); margin-bottom: 8px; }
+  .vazio p { color: var(--suave); max-width: 520px; margin: 0 auto 18px; line-height: 1.5; }
+  .vazio .acoes { justify-content: center; }
+
+  /* ---------- Configurações ---------- */
+  dialog {
+    border: 1px solid var(--borda); border-radius: 18px; padding: 24px; width: min(520px, 92vw);
+    background: var(--card); color: var(--texto); box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    margin: auto;
+  }
+  dialog::backdrop { background: rgba(2,6,23,.55); }
+  dialog h3 { margin-bottom: 14px; }
+  .campo { display: grid; gap: 5px; margin-bottom: 12px; }
+  .campo label { font-size: .8rem; font-weight: 600; color: var(--suave); }
+  .campo input[type=text], .campo input[type=number], .campo select {
+    font: inherit; font-size: .9rem; width: 100%; padding: 9px 11px; border-radius: 10px;
+    border: 1px solid var(--borda); background: var(--fundo); color: var(--texto);
+  }
+  .linha2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .campo.check { display: flex; align-items: center; gap: 8px; }
+  .campo.check label { color: var(--texto); font-size: .9rem; }
+  .botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+  footer { text-align: center; color: var(--suave); font-size: .78rem; margin-top: 18px; }
+
+  @media (max-width: 480px) {
+    .g2 { grid-template-columns: 1fr; }
+    .valor { font-size: 2rem; }
+  }
+</style>
+</head>
+
+<body>
+<div class="pagina">
+
+  <!-- ===== Topo ===== -->
+  <header class="topo">
+    <div class="marca">
+      <div class="logo">🌡️</div>
+      <div>
+        <h1>Monitoramento DHT11</h1>
+        <p>ESP32 + Google Sheets · Escola SENAI "Manuel Garcia Filho"</p>
+      </div>
+    </div>
+    <div class="acoes">
+      <span id="status" class="pill">Carregando...</span>
+      <select id="periodo" title="Quantidade de leituras exibidas">
+        <option value="10">Últimas 10 leituras</option>
+        <option value="25">Últimas 25 leituras</option>
+        <option value="50">Últimas 50 leituras</option>
+      </select>
+      <button class="icone-btn" id="btnAtualizar" title="Atualizar agora">⟳</button>
+      <button class="icone-btn" id="btnTema" title="Alternar modo claro/escuro">🌙</button>
+      <button class="icone-btn" id="btnConfig" title="Configurações">⚙️</button>
+    </div>
+  </header>
+
+  <!-- ===== Estado vazio / erro ===== -->
+  <section id="vazio" class="card vazio" hidden>
+    <h2 id="vazioTitulo">Nenhuma leitura disponível</h2>
+    <p id="vazioMsg"></p>
+    <div class="acoes">
+      <button class="btn principal" id="vzConfig">Configurar URL</button>
+      <button class="btn" id="vzDemo">Ver demonstração</button>
+      <button class="btn" id="vzTentar">Tentar de novo</button>
+    </div>
+  </section>
+
+  <!-- ===== Conteúdo ===== -->
+  <div id="conteudo" hidden>
+
+    <section id="alertas"></section>
+
+    <!-- Valores atuais -->
+    <section class="kpis">
+      <article class="card">
+        <div class="kpi-topo"><span class="icone temp">🌡️</span><h2>Temperatura</h2></div>
+        <div class="valor"><span id="kTemp">--</span><small id="kTempUn">°C</small></div>
+        <div class="delta" id="dTemp"></div>
+        <div class="barra"><i id="bTemp" style="background:var(--temp)"></i></div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-topo"><span class="icone umid">💧</span><h2>Umidade</h2></div>
+        <div class="valor"><span id="kUmid">--</span><small>%</small></div>
+        <div class="delta" id="dUmid"></div>
+        <div class="barra"><i id="bUmid" style="background:var(--umid)"></i></div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-topo"><span class="icone luz">☀️</span><h2>Luminosidade</h2></div>
+        <div class="valor"><span id="kLuz">--</span><small>%</small></div>
+        <div class="delta" id="dLuz"></div>
+        <div class="barra"><i id="bLuz" style="background:var(--luz)"></i></div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-topo"><span class="icone led">💡</span><h2>LED</h2></div>
+        <div class="led-linha">
+          <div class="lampada" id="lampada"></div>
+          <div class="led-texto" id="ledTexto">--</div>
+        </div>
+        <div class="delta" id="ledSub"></div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-topo"><span class="icone hora">⏱️</span><h2>Última leitura</h2></div>
+        <div class="hora-grande" id="kHora">--</div>
+        <div class="delta" id="kHoraRel"></div>
+      </article>
+    </section>
+
+    <!-- Gráficos principais -->
+    <section class="grade g2">
+      <article class="card">
+        <div class="card-titulo"><h2 id="tTemp">Temperatura</h2></div>
+        <canvas id="gTemp"></canvas>
+      </article>
+      <article class="card">
+        <div class="card-titulo"><h2>Umidade (%)</h2></div>
+        <canvas id="gUmid"></canvas>
+      </article>
+      <article class="card">
+        <div class="card-titulo"><h2>Luminosidade (%)</h2></div>
+        <canvas id="gLuz"></canvas>
+      </article>
+      <article class="card">
+        <div class="card-titulo"><h2>Temperatura × Umidade</h2></div>
+        <canvas id="gCombo"></canvas>
+        <div class="legenda">
+          <span style="--cor:var(--temp)">Temperatura (eixo esquerdo)</span>
+          <span style="--cor:var(--umid)">Umidade (eixo direito)</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Análises -->
+    <section class="grade g3">
+      <article class="card">
+        <div class="card-titulo"><h2>Tempo com LED ligado</h2></div>
+        <canvas id="gLed" class="menor"></canvas>
+        <div class="legenda">
+          <span style="--cor:var(--luz)">LED ligado (escuro)</span>
+          <span style="--cor:var(--grade)">LED desligado (claro)</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-titulo"><h2 id="tHist">Distribuição da temperatura</h2></div>
+        <canvas id="gHist" class="menor"></canvas>
+        <div class="legenda"><span style="--cor:var(--temp)">Quantidade de leituras por faixa</span></div>
+      </article>
+
+      <article class="card">
+        <div class="card-titulo"><h2>Conforto térmico</h2></div>
+        <span class="selo" id="selSens">--</span>
+        <div class="conforto-grid">
+          <div><b id="cSens">--</b><span>Sensação térmica</span></div>
+          <div><b id="cOrv">--</b><span>Ponto de orvalho</span></div>
+        </div>
+        <span class="selo" id="selUmid">--</span>
+        <p class="dica" id="cDica" style="margin-top:12px"></p>
+      </article>
+    </section>
+
+    <section class="grade g2">
+      <article class="card">
+        <div class="card-titulo"><h2>Estatísticas do período</h2></div>
+        <table>
+          <thead><tr><th>Medida</th><th>Mínimo</th><th>Média</th><th>Máximo</th></tr></thead>
+          <tbody id="stats"></tbody>
+        </table>
+      </article>
+      <article class="card">
+        <div class="card-titulo"><h2>Resumo inteligente</h2></div>
+        <ul class="resumo" id="resumo"></ul>
+      </article>
+    </section>
+
+    <!-- Histórico -->
+    <section class="card">
+      <div class="card-titulo">
+        <h2>Histórico de leituras</h2>
+        <button class="btn" id="btnCsv">⬇ Exportar CSV</button>
+      </div>
+      <div class="rolagem">
+        <table>
+          <thead>
+            <tr><th>Data e hora</th><th>Temperatura</th><th>Umidade</th><th>Luminosidade</th><th>LED</th></tr>
+          </thead>
+          <tbody id="tabela"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer id="rodape">Atualiza automaticamente.</footer>
+</div>
+
+<!-- ===== Configurações ===== -->
+<dialog id="dlg">
+  <h3>⚙️ Configurações</h3>
+
+  <div class="campo">
+    <label for="cUrl">URL do Apps Script (terminada em /exec)</label>
+    <input type="text" id="cUrl" placeholder="https://script.google.com/macros/s/AKfycbz6TNLChJrby3_RZ5xmfHtPb_NP8OujQJLpqiSjl08B0pP70RdUm00f4geWmNkkc4Yy4w/exec">
+  </div>
+
+  <div class="linha2">
+    <div class="campo">
+      <label for="cTemp">Alerta de temperatura (°C)</label>
+      <input type="number" id="cTemp" step="0.5">
+    </div>
+    <div class="campo">
+      <label for="cUmidMin">Umidade mínima (%)</label>
+      <input type="number" id="cUmidMin">
+    </div>
+    <div class="campo">
+      <label for="cUmidMax">Umidade máxima (%)</label>
+      <input type="number" id="cUmidMax">
+    </div>
+  </div>
+
+  <div class="linha2">
+    <div class="campo">
+      <label for="cInt">Atualização automática</label>
+      <select id="cInt">
+        <option value="0">Desligada</option>
+        <option value="10">A cada 10 s</option>
+        <option value="30">A cada 30 s</option>
+        <option value="60">A cada 60 s</option>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="cUnid">Unidade de temperatura</label>
+      <select id="cUnid">
+        <option value="C">Celsius (°C)</option>
+        <option value="F">Fahrenheit (°F)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="campo check">
+    <input type="checkbox" id="cDemo">
+    <label for="cDemo">Usar dados de demonstração (sem ESP32)</label>
+  </div>
+
+  <div class="botoes">
+    <button class="btn" id="cCancelar">Cancelar</button>
+    <button class="btn principal" id="cSalvar">Salvar</button>
+  </div>
+</dialog>
+
+<script>
+  // ====== CONFIGURAÇÃO ======
+  // Você pode colar a URL aqui OU em ⚙️ Configurações, dentro do próprio dashboard.
+  const URL_APPS_SCRIPT = "SUA_URL_DO_APPS_SCRIPT";
+
+  const PADRAO = {
+    url: "", tempMax: 30, umidMin: 30, umidMax: 70,
+    intervalo: 30, unidade: "C", periodo: 50, demo: false, tema: null
+  };
+
+  // ---------- Armazenamento (pode falhar em alguns navegadores) ----------
+  function guardar(chave, valor) { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch (e) {} }
+  function ler(chave, padrao) {
+    try { const v = localStorage.getItem(chave); return v === null ? padrao : JSON.parse(v); }
+    catch (e) { return padrao; }
+  }
+
+  let cfg = Object.assign({}, PADRAO, ler("dashCfg", {}));
+  let dados = [];        // leituras já tratadas
+  let ignoradas = 0;     // linhas da planilha que vieram inválidas
+  let erro = null;
+  let timer = null;
+
+  const $ = function (id) { return document.getElementById(id); };
+  const cor = function (v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888"; };
+  const limitar = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  const fmt = function (v, d) {
+    if (d === undefined) d = 1;
+    return Number.isFinite(v) ? v.toFixed(d).replace(".", ",") : "--";
+  };
+  const conv = function (c) { return cfg.unidade === "F" ? c * 9 / 5 + 32 : c; };
+  const un = function () { return cfg.unidade === "F" ? "°F" : "°C"; };
+  const hora = function (d) { return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+  const media = function (a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; };
+
+  function rgba(hex, a) {
+    const h = hex.replace("#", "");
+    const r = parseInt(h.substring(0, 2), 16), g = parseInt(h.substring(2, 4), 16), b = parseInt(h.substring(4, 6), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + a + ")";
+  }
+
+  function haQuanto(d) {
+    const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
+    if (s < 60) return "há " + Math.round(s) + " s";
+    if (s < 3600) return "há " + Math.round(s / 60) + " min";
+    if (s < 86400) return "há " + Math.round(s / 3600) + " h";
+    return d.toLocaleDateString("pt-BR");
+  }
+
+  // ---------- Tema ----------
+  function aplicarTema() {
+    const t = cfg.tema || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro");
+    document.documentElement.dataset.tema = t;
+    $("btnTema").textContent = t === "escuro" ? "☀️" : "🌙";
+  }
+  function alternarTema() {
+    cfg.tema = document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro";
+    guardar("dashCfg", cfg);
+    aplicarTema();
+    renderGraficos();
+  }
+
+  // ---------- Dados ----------
+  function num(v) { return (v === "" || v === null || v === undefined) ? NaN : Number(v); }
+
+  function normalizar(lista) {
+    return lista.map(function (r) {
+      const luz = num(r.luz);
+      return {
+        t: new Date(r.data),
+        temp: num(r.temperatura),
+        umid: num(r.umidade),
+        luz: Number.isFinite(luz) ? luz : null,
+        led: String(r.led).toUpperCase() === "LIGADO"
+      };
+    }).filter(function (r) {
+      return Number.isFinite(r.temp) && Number.isFinite(r.umid) && !isNaN(r.t.getTime());
+    });
+  }
+
+  function gerarDemo() {
+    const n = 40, agora = Date.now(), out = [];
+    for (let i = 0; i < n; i++) {
+      const fase = i / n * Math.PI * 2;
+      const temp = 26 + 3 * Math.sin(fase) + Math.random() * 0.6;
+      const umid = 58 - 8 * Math.sin(fase) + Math.random() * 1.5;
+      const luz = limitar(50 + 45 * Math.cos(fase * 1.3) + Math.random() * 4, 2, 100);
+      out.push({
+        t: new Date(agora - (n - 1 - i) * 60000),
+        temp: +temp.toFixed(1), umid: +umid.toFixed(1),
+        luz: Math.round(luz), led: luz < 30
+      });
+    }
+    return out;
+  }
+
+  function urlAtiva() { return ((cfg.url && cfg.url.trim()) || URL_APPS_SCRIPT || "").trim(); }
+  function urlValida(u) { return u !== "" && u.indexOf("SUA_URL") === -1 && u.indexOf("http") === 0; }
+
+  async function carregar() {
+    if (cfg.demo) {
+      dados = gerarDemo(); ignoradas = 0; erro = null;
+      renderTudo();
+      return;
+    }
+    const url = urlAtiva();
+    if (!urlValida(url)) {
+      dados = []; erro = "A URL do Apps Script ainda não foi configurada.";
+      renderTudo();
+      return;
+    }
+
+    $("btnAtualizar").classList.add("girando");
+    let texto = "";
+    try {
+      const resp = await fetch(url + "?acao=dados");
+      texto = await resp.text();
+    } catch (e) {
+      erro = "Não foi possível acessar a URL. Confira se ela termina em /exec e se o acesso é 'Qualquer pessoa'.";
+      console.error(e);
+      $("btnAtualizar").classList.remove("girando");
+      renderTudo();
+      return;
+    }
+
+    try {
+      const json = JSON.parse(texto);
+      const lista = json.dados || [];
+      dados = normalizar(lista);
+      ignoradas = lista.length - dados.length;
+      erro = null;
+    } catch (e) {
+      if (texto.indexOf("Dados invalidos") !== -1) {
+        erro = "O Apps Script ainda está na versão antiga. Publique uma Nova versão da implantação.";
+      } else {
+        erro = "Resposta inesperada do Apps Script: " + texto.substring(0, 60);
+      }
+      console.error(e, texto);
+    }
+    $("btnAtualizar").classList.remove("girando");
+    renderTudo();
+  }
+
+  function filtrados() { return dados.slice(-cfg.periodo); }
+
+  // ---------- Renderização ----------
+  function renderStatus() {
+    const el = $("status");
+    let cls = "", txt = "";
+    if (cfg.demo) { cls = "demo"; txt = "Modo demonstração"; }
+    else if (erro) { cls = "erro"; txt = "Erro ao carregar dados"; }
+    else if (dados.length) {
+      const l = dados[dados.length - 1];
+      const min = (Date.now() - l.t.getTime()) / 60000;
+      if (min <= 3) { cls = "ok"; txt = "ESP32 online · " + haQuanto(l.t); }
+      else { cls = "aviso"; txt = "Sem leituras novas · " + haQuanto(l.t); }
+    } else { txt = "Aguardando dados"; }
+    el.className = "pill " + cls;
+    el.textContent = txt;
+    el.title = erro || "";
+  }
+
+  function atualizarRelogio() {
+    renderStatus();
+    if (dados.length) $("kHoraRel").textContent = haQuanto(dados[dados.length - 1].t);
+  }
+
+  function renderTudo() {
+    const tem = dados.length > 0;
+    $("conteudo").hidden = !tem;
+    $("vazio").hidden = tem;
+    renderStatus();
+
+    if (!tem) {
+      $("vazioTitulo").textContent = erro ? "Não foi possível carregar os dados" : "Nenhuma leitura registrada ainda";
+      $("vazioMsg").textContent = erro ||
+        "A planilha ainda está vazia. Confira no Monitor Serial da ESP32 se a resposta HTTP é 200 e o retorno é OK.";
+      return;
+    }
+
+    const f = filtrados();
+    renderKpis(f);
+    renderAlertas(f);
+    renderStats(f);
+    renderConforto(f);
+    renderResumo(f);
+    renderTabela(f);
+    renderGraficos();
+    $("rodape").textContent = "Atualiza automaticamente" +
+      (cfg.intervalo > 0 ? " a cada " + cfg.intervalo + " segundos" : " (desligado)") +
+      " · última busca às " + new Date().toLocaleTimeString("pt-BR");
+  }
+
+  function setDelta(id, atual, anterior, unidade, casas) {
+    const el = $(id);
+    if (anterior === null || anterior === undefined || atual === null) { el.textContent = ""; el.className = "delta"; return; }
+    const d = atual - anterior;
+    if (Math.abs(d) < Math.pow(10, -casas) / 2) { el.textContent = "● estável"; el.className = "delta"; return; }
+    el.textContent = (d > 0 ? "▲ +" : "▼ ") + fmt(d, casas) + " " + unidade + " vs. anterior";
+    el.className = "delta " + (d > 0 ? "sobe" : "desce");
+  }
+
+  function renderKpis(f) {
+    const l = f[f.length - 1], p = f.length > 1 ? f[f.length - 2] : null;
+
+    $("kTemp").textContent = fmt(conv(l.temp));
+    $("kTempUn").textContent = un();
+    setDelta("dTemp", conv(l.temp), p ? conv(p.temp) : null, un(), 1);
+    $("bTemp").style.width = limitar(l.temp / 50 * 100, 0, 100) + "%";
+
+    $("kUmid").textContent = fmt(l.umid);
+    setDelta("dUmid", l.umid, p ? p.umid : null, "%", 1);
+    $("bUmid").style.width = limitar(l.umid, 0, 100) + "%";
+
+    const temLuz = l.luz !== null;
+    $("kLuz").textContent = temLuz ? fmt(l.luz, 0) : "--";
+    setDelta("dLuz", temLuz ? l.luz : null, (p && p.luz !== null) ? p.luz : null, "%", 0);
+    $("bLuz").style.width = temLuz ? limitar(l.luz, 0, 100) + "%" : "0";
+
+    $("lampada").className = "lampada" + (l.led ? " ligado" : "");
+    $("ledTexto").textContent = l.led ? "LIGADO" : "DESLIGADO";
+    $("ledSub").className = "delta";
+    $("ledSub").textContent = temLuz ? (l.led ? "Ambiente escuro" : "Ambiente claro") : "";
+
+    $("kHora").textContent = l.t.toLocaleTimeString("pt-BR");
+    $("kHoraRel").textContent = haQuanto(l.t);
+    $("tTemp").textContent = "Temperatura (" + un() + ")";
+    $("tHist").textContent = "Distribuição da temperatura (" + un() + ")";
+  }
+
+  function renderAlertas(f) {
+    const l = f[f.length - 1], p = f.length > 1 ? f[f.length - 2] : null, a = [];
+
+    if (erro) a.push(["perigo", "⚠️", erro + " Exibindo as últimas leituras carregadas."]);
+    if (ignoradas > 0) a.push(["aviso", "🧩", ignoradas + " linha(s) da planilha foram ignoradas por estarem inválidas. Confira se as colunas estão na ordem: Data e Hora, Temperatura, Umidade, Luminosidade, LED."]);
+
+    const idade = (Date.now() - l.t.getTime()) / 60000;
+    if (!cfg.demo && idade > 3) a.push(["perigo", "📡", "Sem leituras novas há " + Math.round(idade) + " min. A ESP32 pode estar desligada ou sem Wi-Fi."]);
+    if (l.temp >= cfg.tempMax) a.push(["aviso", "🔥", "Temperatura alta: " + fmt(conv(l.temp)) + " " + un() + " (limite configurado: " + fmt(conv(cfg.tempMax), 0) + " " + un() + ")."]);
+    if (l.umid < cfg.umidMin) a.push(["aviso", "🏜️", "Ar seco: umidade em " + fmt(l.umid) + "% (mínimo configurado: " + cfg.umidMin + "%)."]);
+    if (l.umid > cfg.umidMax) a.push(["aviso", "💦", "Umidade alta: " + fmt(l.umid) + "% (máximo configurado: " + cfg.umidMax + "%)."]);
+    if (p && Math.abs(l.temp - p.temp) >= 3) a.push(["aviso", "📈", "Variação brusca de temperatura entre as duas últimas leituras (" + fmt(conv(l.temp) - conv(p.temp)) + " " + un() + ")."]);
+    if (l.led) a.push(["info", "💡", "Ambiente escuro: o LED está ligado."]);
+    if (!a.length) a.push(["ok", "✅", "Tudo normal: temperatura, umidade e conexão dentro do esperado."]);
+
+    $("alertas").innerHTML = a.map(function (x) {
+      return "<div class='alerta " + x[0] + "'><span>" + x[1] + "</span><span>" + x[2] + "</span></div>";
+    }).join("");
+  }
+
+  function renderStats(f) {
+    const linhas = [];
+    function linha(nome, vals, unidade, d) {
+      if (!vals.length) { linhas.push("<tr><td>" + nome + "</td><td colspan='3'>--</td></tr>"); return; }
+      linhas.push("<tr><td><b>" + nome + "</b></td><td>" + fmt(Math.min.apply(null, vals), d) + " " + unidade +
+        "</td><td>" + fmt(media(vals), d) + " " + unidade + "</td><td>" + fmt(Math.max.apply(null, vals), d) + " " + unidade + "</td></tr>");
+    }
+    linha("Temperatura", f.map(function (x) { return conv(x.temp); }), un(), 1);
+    linha("Umidade", f.map(function (x) { return x.umid; }), "%", 1);
+    linha("Luminosidade", f.filter(function (x) { return x.luz !== null; }).map(function (x) { return x.luz; }), "%", 0);
+    $("stats").innerHTML = linhas.join("");
+  }
+
+  // Sensação térmica (Steadman simplificada) e ponto de orvalho (Magnus)
+  function sensacao(T, RH) {
+    const e = RH / 100 * 6.105 * Math.exp(17.27 * T / (237.7 + T));
+    return T + 0.33 * e - 4;
+  }
+  function orvalho(T, RH) {
+    const g = Math.log(Math.max(RH, 1) / 100) + 17.62 * T / (243.12 + T);
+    return 243.12 * g / (17.62 - g);
+  }
+
+  function renderConforto(f) {
+    const l = f[f.length - 1];
+    const s = sensacao(l.temp, l.umid), o = orvalho(l.temp, l.umid);
+
+    let cs, ts;
+    if (s < 18) { cs = "info"; ts = "Frio"; }
+    else if (s < 27) { cs = "ok"; ts = "Confortável"; }
+    else if (s < 32) { cs = "aviso"; ts = "Quente"; }
+    else { cs = "perigo"; ts = "Muito quente"; }
+
+    let cu, tu;
+    if (l.umid < cfg.umidMin) { cu = "aviso"; tu = "Ar seco"; }
+    else if (l.umid > cfg.umidMax) { cu = "aviso"; tu = "Muito úmido"; }
+    else { cu = "ok"; tu = "Umidade ideal"; }
+
+    $("selSens").className = "selo " + cs; $("selSens").textContent = ts;
+    $("selUmid").className = "selo " + cu; $("selUmid").textContent = tu;
+    $("cSens").textContent = fmt(conv(s)) + " " + un();
+    $("cOrv").textContent = fmt(conv(o)) + " " + un();
+
+    let dica = "Condições agradáveis para o ambiente.";
+    if (ts === "Muito quente") dica = "Sensação de calor intenso. Ventile o ambiente e hidrate-se.";
+    else if (ts === "Quente") dica = "Ambiente quente. Ventilação ajuda a melhorar o conforto.";
+    else if (ts === "Frio") dica = "Ambiente frio. Considere reduzir a ventilação.";
+    if (tu === "Ar seco") dica += " O ar está seco: um umidificador ou uma bacia com água ajuda.";
+    if (tu === "Muito úmido") dica += " Umidade elevada: ventile para evitar mofo e sensação abafada.";
+    $("cDica").textContent = dica;
+  }
+
+  function tendencia(vals) {
+    if (vals.length < 4) return null;
+    const m = Math.floor(vals.length / 2);
+    return media(vals.slice(m)) - media(vals.slice(0, m));
+  }
+
+  function renderResumo(f) {
+    const it = [];
+    const temps = f.map(function (x) { return conv(x.temp); });
+    const umids = f.map(function (x) { return x.umid; });
+
+    const tt = tendencia(temps);
+    if (tt === null) it.push("Poucas leituras para calcular tendências. Aguarde mais registros.");
+    else {
+      it.push("Temperatura " + (Math.abs(tt) < 0.3 ? "estável" : (tt > 0 ? "subindo" : "caindo") + " (" + (tt > 0 ? "+" : "") + fmt(tt) + " " + un() + " na segunda metade do período)") + ".");
+      const tu = tendencia(umids);
+      it.push("Umidade " + (Math.abs(tu) < 1 ? "estável" : (tu > 0 ? "aumentando" : "diminuindo") + " (" + (tu > 0 ? "+" : "") + fmt(tu) + " pontos percentuais)") + ".");
+    }
+
+    const imax = temps.indexOf(Math.max.apply(null, temps));
+    const imin = temps.indexOf(Math.min.apply(null, temps));
+    it.push("Pico de temperatura: " + fmt(temps[imax]) + " " + un() + " às " + hora(f[imax].t) +
+      ". Mínima: " + fmt(temps[imin]) + " " + un() + " às " + hora(f[imin].t) + ".");
+
+    const ligado = f.filter(function (x) { return x.led; }).length;
+    it.push("O LED ficou ligado em " + Math.round(ligado / f.length * 100) + "% das leituras (" + ligado + " de " + f.length + ").");
+
+    const fora = f.filter(function (x) { return x.umid < cfg.umidMin || x.umid > cfg.umidMax; }).length;
+    it.push(fora === 0 ? "A umidade ficou dentro da faixa configurada em todas as leituras."
+      : fora + " leitura(s) com umidade fora da faixa de " + cfg.umidMin + "% a " + cfg.umidMax + "%.");
+
+    $("resumo").innerHTML = it.map(function (t) { return "<li>" + t + "</li>"; }).join("");
+  }
+
+  function renderTabela(f) {
+    $("tabela").innerHTML = f.slice().reverse().map(function (r) {
+      return "<tr><td>" + r.t.toLocaleString("pt-BR") + "</td>" +
+        "<td>" + fmt(conv(r.temp)) + " " + un() + "</td>" +
+        "<td>" + fmt(r.umid) + " %</td>" +
+        "<td>" + (r.luz === null ? "--" : fmt(r.luz, 0) + " %") + "</td>" +
+        "<td><span class='tag " + (r.led ? "ligado" : "desligado") + "'>" + (r.led ? "LIGADO" : "DESLIGADO") + "</span></td></tr>";
+    }).join("");
+  }
+
+  // ---------- Exportar CSV ----------
+  function exportarCsv() {
+    const f = filtrados();
+    const linhas = [["Data e Hora", "Temperatura (°C)", "Umidade (%)", "Luminosidade (%)", "LED"]];
+    f.forEach(function (r) {
+      linhas.push([r.t.toLocaleString("pt-BR"), String(r.temp).replace(".", ","), String(r.umid).replace(".", ","),
+        r.luz === null ? "" : String(r.luz).replace(".", ","), r.led ? "LIGADO" : "DESLIGADO"]);
+    });
+    const csv = "\uFEFF" + linhas.map(function (l) { return l.join(";"); }).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "leituras_dht11.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  // ====== GRÁFICOS (canvas, sem bibliotecas externas) ======
+  function preparar(c) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.clientWidth, h = c.clientHeight;
+    c.width = Math.max(1, w * dpr);
+    c.height = Math.max(1, h * dpr);
+    const x = c.getContext("2d");
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, w, h);
+    x.font = "12px Segoe UI, Arial, sans-serif";
+    return { x: x, w: w, h: h };
+  }
+
+  function linhas(c, g) {
+    c._g = g;
+    desenharLinhas(c, -1);
+    if (c._ev) return;
+    c._ev = true;
+    c.addEventListener("pointermove", function (ev) {
+      const p = c._pad, gg = c._g;
+      if (!p || !gg) return;
+      const r = c.getBoundingClientRect();
+      const n = gg.rot.length;
+      let i = Math.round((ev.clientX - r.left - p.e) / (r.width - p.e - p.d) * (n - 1));
+      i = limitar(i, 0, n - 1);
+      desenharLinhas(c, i);
+    });
+    c.addEventListener("pointerleave", function () { desenharLinhas(c, -1); });
+  }
+
+  function desenharLinhas(c, hover) {
+    const g = c._g;
+    if (!g) return;
+    const P = preparar(c), x = P.x, w = P.w, h = P.h;
+    const txt = cor("--suave"), grade = cor("--grade"), fundo = cor("--card"), tcor = cor("--texto");
+    const n = g.rot.length;
+
+    if (n < 2) {
+      x.fillStyle = txt; x.fillText("Aguardando mais leituras...", 12, 28);
+      c._pad = null;
+      return;
+    }
+
+    const duplo = !!g.duplo && g.series.length > 1;
+    const pad = { e: 46, d: duplo ? 46 : 14, t: 14, b: 26 };
+    c._pad = pad;
+    const px = function (i) { return pad.e + i * (w - pad.e - pad.d) / (n - 1); };
+
+    // escalas
+    const esc = g.series.map(function (s) {
+      let mn = Math.min.apply(null, s.v), mx = Math.max.apply(null, s.v);
+      if (mn === mx) { mn -= 1; mx += 1; }
+      const m = (mx - mn) * 0.15;
+      return { mn: mn - m, mx: mx + m };
+    });
+    if (!duplo) {
+      const mn = Math.min.apply(null, esc.map(function (e) { return e.mn; }));
+      const mx = Math.max.apply(null, esc.map(function (e) { return e.mx; }));
+      esc.forEach(function (e) { e.mn = mn; e.mx = mx; });
+    }
+    const py = function (v, k) { return pad.t + (esc[k].mx - v) * (h - pad.t - pad.b) / (esc[k].mx - esc[k].mn); };
+
+    // grade e eixos
+    x.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const yy = pad.t + i * (h - pad.t - pad.b) / 4;
+      x.strokeStyle = grade;
+      x.beginPath(); x.moveTo(pad.e, yy); x.lineTo(w - pad.d, yy); x.stroke();
+      x.textAlign = "right";
+      x.fillStyle = duplo ? cor(g.series[0].cor) : txt;
+      x.fillText((esc[0].mx - (esc[0].mx - esc[0].mn) * i / 4).toFixed(1), pad.e - 6, yy + 4);
+      if (duplo) {
+        x.textAlign = "left";
+        x.fillStyle = cor(g.series[1].cor);
+        x.fillText((esc[1].mx - (esc[1].mx - esc[1].mn) * i / 4).toFixed(1), w - pad.d + 6, yy + 4);
+      }
+    }
+
+    // rótulos de tempo
+    x.fillStyle = txt;
+    [0, 0.33, 0.66, 1].forEach(function (fr) {
+      const i = Math.round(fr * (n - 1));
+      x.textAlign = fr === 0 ? "left" : (fr === 1 ? "right" : "center");
+      x.fillText(hora(g.rot[i]), px(i), h - 8);
+    });
+
+    // séries
+    g.series.forEach(function (s, k) {
+      const c1 = cor(s.cor);
+      if (!duplo) {
+        const gr = x.createLinearGradient(0, pad.t, 0, h - pad.b);
+        gr.addColorStop(0, rgba(c1, 0.30)); gr.addColorStop(1, rgba(c1, 0));
+        x.beginPath();
+        x.moveTo(px(0), h - pad.b);
+        s.v.forEach(function (v, i) { x.lineTo(px(i), py(v, k)); });
+        x.lineTo(px(n - 1), h - pad.b);
+        x.closePath();
+        x.fillStyle = gr; x.fill();
+      }
+      x.beginPath();
+      s.v.forEach(function (v, i) { if (i) x.lineTo(px(i), py(v, k)); else x.moveTo(px(i), py(v, k)); });
+      x.strokeStyle = c1; x.lineWidth = 2.4; x.lineJoin = "round"; x.stroke();
+      x.beginPath(); x.arc(px(n - 1), py(s.v[n - 1], k), 4, 0, Math.PI * 2); x.fillStyle = c1; x.fill();
+    });
+
+    // cursor e dica de valores
+    if (hover >= 0 && hover < n) {
+      const hx = px(hover);
+      x.strokeStyle = txt; x.lineWidth = 1; x.setLineDash([4, 4]);
+      x.beginPath(); x.moveTo(hx, pad.t); x.lineTo(hx, h - pad.b); x.stroke();
+      x.setLineDash([]);
+      g.series.forEach(function (s, k) {
+        x.beginPath(); x.arc(hx, py(s.v[hover], k), 5, 0, Math.PI * 2);
+        x.fillStyle = cor(s.cor); x.fill();
+        x.strokeStyle = fundo; x.lineWidth = 2; x.stroke();
+      });
+      const textos = [g.rot[hover].toLocaleString("pt-BR")].concat(g.series.map(function (s) {
+        return s.nome + ": " + s.v[hover].toFixed(1).replace(".", ",") + " " + s.un;
+      }));
+      x.font = "12px Segoe UI, Arial, sans-serif";
+      const tw = Math.max.apply(null, textos.map(function (t) { return x.measureText(t).width; })) + 16;
+      const th = textos.length * 17 + 10;
+      let bx = hx + 12;
+      if (bx + tw > w - 4) bx = hx - 12 - tw;
+      const by = pad.t + 4;
+      x.fillStyle = fundo; x.fillRect(bx, by, tw, th);
+      x.strokeStyle = grade; x.lineWidth = 1; x.strokeRect(bx, by, tw, th);
+      x.fillStyle = tcor; x.textAlign = "left";
+      textos.forEach(function (t, i) { x.fillText(t, bx + 8, by + 16 + i * 17); });
+    }
+  }
+
+  function barras(c, rot, vals, corVar) {
+    const P = preparar(c), x = P.x, w = P.w, h = P.h;
+    const txt = cor("--suave"), grade = cor("--grade"), tcor = cor("--texto"), c1 = cor(corVar);
+    const pad = { e: 12, d: 12, t: 22, b: 36 };
+    const max = Math.max.apply(null, vals.concat([1]));
+    const bw = (w - pad.e - pad.d) / vals.length;
+
+    x.strokeStyle = grade; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(pad.e, h - pad.b); x.lineTo(w - pad.d, h - pad.b); x.stroke();
+
+    vals.forEach(function (v, i) {
+      const bh = (h - pad.t - pad.b) * v / max;
+      const bx = pad.e + i * bw + bw * 0.14, bww = bw * 0.72;
+      x.fillStyle = rgba(c1, 0.85);
+      x.fillRect(bx, h - pad.b - bh, bww, bh);
+      x.textAlign = "center";
+      x.fillStyle = tcor;
+      x.fillText(String(v), bx + bww / 2, h - pad.b - bh - 6);
+      x.fillStyle = txt;
+      x.font = "11px Segoe UI, Arial, sans-serif";
+      x.fillText(rot[i], bx + bww / 2, h - 14);
+      x.font = "12px Segoe UI, Arial, sans-serif";
+    });
+  }
+
+  function rosca(c, ligado, desligado) {
+    const P = preparar(c), x = P.x, w = P.w, h = P.h;
+    const total = ligado + desligado;
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 18, lw = 24;
+    const tcor = cor("--texto"), txt = cor("--suave");
+
+    x.lineWidth = lw; x.lineCap = "butt";
+    x.strokeStyle = cor("--grade");
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke();
+
+    if (total > 0 && ligado > 0) {
+      x.strokeStyle = cor("--luz");
+      x.beginPath();
+      x.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + ligado / total * Math.PI * 2);
+      x.stroke();
+    }
+    const pct = total ? Math.round(ligado / total * 100) : 0;
+    x.textAlign = "center";
+    x.fillStyle = tcor; x.font = "800 30px Segoe UI, Arial, sans-serif";
+    x.fillText(pct + "%", cx, cy + 8);
+    x.fillStyle = txt; x.font = "12px Segoe UI, Arial, sans-serif";
+    x.fillText("do tempo no escuro", cx, cy + 28);
+  }
+
+  function renderGraficos() {
+    if (!dados.length) return;
+    const f = filtrados();
+    const rot = f.map(function (r) { return r.t; });
+
+    linhas($("gTemp"), { rot: rot, series: [{ nome: "Temperatura", v: f.map(function (r) { return conv(r.temp); }), cor: "--temp", un: un() }] });
+    linhas($("gUmid"), { rot: rot, series: [{ nome: "Umidade", v: f.map(function (r) { return r.umid; }), cor: "--umid", un: "%" }] });
+
+    const fl = f.filter(function (r) { return r.luz !== null; });
+    linhas($("gLuz"), { rot: fl.map(function (r) { return r.t; }), series: [{ nome: "Luminosidade", v: fl.map(function (r) { return r.luz; }), cor: "--luz", un: "%" }] });
+
+    linhas($("gCombo"), {
+      rot: rot, duplo: true,
+      series: [
+        { nome: "Temperatura", v: f.map(function (r) { return conv(r.temp); }), cor: "--temp", un: un() },
+        { nome: "Umidade", v: f.map(function (r) { return r.umid; }), cor: "--umid", un: "%" }
+      ]
+    });
+
+    const ligado = f.filter(function (r) { return r.led; }).length;
+    rosca($("gLed"), ligado, f.length - ligado);
+
+    // histograma de temperatura (6 faixas)
+    const temps = f.map(function (r) { return conv(r.temp); });
+    let mn = Math.min.apply(null, temps), mx = Math.max.apply(null, temps);
+    if (mn === mx) { mn -= 1; mx += 1; }
+    const faixas = 6, larg = (mx - mn) / faixas, cont = new Array(faixas).fill(0), nomes = [];
+    temps.forEach(function (t) { cont[Math.min(faixas - 1, Math.floor((t - mn) / larg))]++; });
+    for (let i = 0; i < faixas; i++) nomes.push(fmt(mn + i * larg, 0) + "–" + fmt(mn + (i + 1) * larg, 0));
+    barras($("gHist"), nomes, cont, "--temp");
+  }
+
+  // ====== Configurações ======
+  function abrirConfig() {
+    $("cUrl").value = cfg.url || "";
+    $("cTemp").value = cfg.tempMax;
+    $("cUmidMin").value = cfg.umidMin;
+    $("cUmidMax").value = cfg.umidMax;
+    $("cInt").value = String(cfg.intervalo);
+    $("cUnid").value = cfg.unidade;
+    $("cDemo").checked = cfg.demo;
+    $("dlg").showModal();
+  }
+
+  function salvarConfig() {
+    cfg.url = $("cUrl").value.trim();
+    cfg.tempMax = Number($("cTemp").value) || PADRAO.tempMax;
+    cfg.umidMin = Number($("cUmidMin").value) || PADRAO.umidMin;
+    cfg.umidMax = Number($("cUmidMax").value) || PADRAO.umidMax;
+    cfg.intervalo = Number($("cInt").value);
+    cfg.unidade = $("cUnid").value;
+    cfg.demo = $("cDemo").checked;
+    guardar("dashCfg", cfg);
+    $("dlg").close();
+    agendar();
+    carregar();
+  }
+
+  function agendar() {
+    clearInterval(timer);
+    if (cfg.intervalo > 0) timer = setInterval(carregar, cfg.intervalo * 1000);
+  }
+
+  // ====== Eventos ======
+  $("btnAtualizar").addEventListener("click", carregar);
+  $("btnTema").addEventListener("click", alternarTema);
+  $("btnConfig").addEventListener("click", abrirConfig);
+  $("cCancelar").addEventListener("click", function () { $("dlg").close(); });
+  $("cSalvar").addEventListener("click", salvarConfig);
+  $("btnCsv").addEventListener("click", exportarCsv);
+  $("vzConfig").addEventListener("click", abrirConfig);
+  $("vzTentar").addEventListener("click", carregar);
+  $("vzDemo").addEventListener("click", function () {
+    cfg.demo = true; guardar("dashCfg", cfg); carregar();
+  });
+  $("periodo").addEventListener("change", function () {
+    cfg.periodo = Number($("periodo").value);
+    guardar("dashCfg", cfg);
+    renderTudo();
+  });
+
+  let esperaRedim = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(esperaRedim);
+    esperaRedim = setTimeout(renderGraficos, 120);
+  });
+
+  // ====== Início ======
+  $("periodo").value = String(cfg.periodo);
+  aplicarTema();
+  agendar();
+  carregar();
+  setInterval(atualizarRelogio, 15000);
+</script>
+</body>
+</html>
